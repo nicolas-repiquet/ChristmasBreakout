@@ -66,14 +66,14 @@ const kinds={
   wide:{label:'Raquette élargie',symbol:'↔',color:'#26865d',ribbon:'#f9da8f',speed:170,duration:15},
   chill:{label:'Ralentissement',symbol:'❄',color:'#618fa5',ribbon:'#f2fbff',speed:145,duration:12},
   net:{label:'Filet de sécurité',symbol:'◆',color:'#a06b27',ribbon:'#fff0b4',speed:185,duration:10},
-  pass:{label:'Balle traversante',symbol:'⇧',color:'#92517f',ribbon:'#ffd2e6',speed:255,duration:5}
+  explosion:{label:'Explosion de Noël',symbol:'✷',color:'#92517f',ribbon:'#ffd2e6',speed:255,duration:5}
 };
 const tiles=tileData.map(data=>{const img=new Image();img.src='data:image/jpeg;base64,'+data;return img;});
 const brickColors=[['#b83a48','#681f30'],['#27734d','#124331'],['#d5a74e','#845826']];
 const snow=Array.from({length:95},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2.2+.6,s:12+Math.random()*28}));
 let state='loading',bricks=[],balls=[],gifts=[],bullets=[],particles=[],timers={},paddle,remaining,destroyed,nextDrop,dropIndex,gunClock,elapsed,penaltyTime=0,message='',messageTime=0;
 let keys=new Set(),last=0,audio=null,sound=false;
-const sequence=['pass','multi','gun','wide','chill','net','multi','pass','gun','wide','multi','net'];
+const sequence=['explosion','multi','gun','wide','chill','net','multi','explosion','gun','wide','multi','net'];
 function beep(freq=440,duration=.08,volume=.04){
   if(!sound||!audio)return;
   const oscillator=audio.createOscillator(),gain=audio.createGain();
@@ -135,6 +135,20 @@ function breakBrick(brick){
     state='won';balls=[];gifts=[];bullets=[];timers={};updateEffects();
     setOverlay('Joyeux Noël !','Publiez la phrase complète dans le chat de l’entreprise pour tenter de remporter le prix.','Rejouer',reset,true);
     beep(1047,.25,.07);
+  }
+}
+function hitBrick(brick){
+  breakBrick(brick);
+  if(state==='won'||!timers.explosion)return;
+  const row=Math.floor(brick.i/COLS),col=brick.i%COLS;
+  burst(brick.x+TW/2,brick.y+TH/2,'#ff4960',28);
+  burst(brick.x+TW/2,brick.y+TH/2,'#fff2b0',24);
+  beep(220,.15,.06);
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+    const x=col+dx,y=row+dy;
+    if(x<0||x>=COLS||y<0||y>=ROWS)continue;
+    breakBrick(bricks[y*COLS+x]);
+    if(state==='won')return;
   }
 }
 function collect(type){
@@ -213,17 +227,12 @@ function step(dt){
       if(timers.net&&b.y+b.r>=H-6&&b.vy>0){b.y=H-6-b.r;b.vy=-Math.abs(b.vy);beep(430);}
       for(const brick of bricks){
         if(!brick.alive||b.x+b.r<brick.x||b.x-b.r>brick.x+TW||b.y+b.r<brick.y||b.y-b.r>brick.y+TH)continue;
-        if(timers.pass){
-          breakBrick(brick);
-          if(state==='won')return;
-          continue;
-        }
         if(oy+b.r<=brick.y){b.y=brick.y-b.r-.2;b.vy=-Math.abs(b.vy);}
         else if(oy-b.r>=brick.y+TH){b.y=brick.y+TH+b.r+.2;b.vy=Math.abs(b.vy);}
         else if(ox+b.r<=brick.x){b.x=brick.x-b.r-.2;b.vx=-Math.abs(b.vx);}
         else if(ox-b.r>=brick.x+TW){b.x=brick.x+TW+b.r+.2;b.vx=Math.abs(b.vx);}
         else b.vy=-b.vy;
-        breakBrick(brick);if(state==='won')return;break;
+        hitBrick(brick);if(state==='won')return;break;
       }
     }
   }
@@ -318,7 +327,7 @@ function draw(){
     ctx.save();
     ctx.shadowColor='#001322';ctx.shadowBlur=9;ctx.shadowOffsetX=2;ctx.shadowOffsetY=3;
     ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
-    ctx.fillStyle=timers.pass?'#f36ac6':'#ffc62c';ctx.fill();
+    ctx.fillStyle=timers.explosion?'#ff4960':'#ffc62c';ctx.fill();
     ctx.shadowColor='transparent';ctx.strokeStyle='#071b30';ctx.lineWidth=2.8;ctx.stroke();
     ctx.fillStyle='#ffffffc9';ctx.beginPath();ctx.arc(b.x-2,b.y-2,2.1,0,Math.PI*2);ctx.fill();
     ctx.restore();
